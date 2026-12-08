@@ -3,7 +3,7 @@
 ## Objetivo de la práctica  
 El objetivo de esta práctica es que un robot equipado con un sensor láser y con autolocalización (`HAL.getOdom`) construya, mientras recorre de forma autónoma la nave industrial, un mapa de ocupación probabilístico en forma de rejilla.  
 A la par de crear el mapa, se nos propone repetir esa construcción con `HAL.getOdom2`y `HAL.getOdom3`, los cuales tienen más ruido y así, observar cómo se deteriora el mapa.    
-## Visión general  
+## Visión general  
 El programa es un bucle a 10 Hz que repite cuatro pasos:  
 1. Leer la pose (`HAL.getOdom`) y el barrido láser.
 2. Actualizar el mapa si el barrido aporta una observación independiente.
@@ -60,31 +60,54 @@ Alrededor de los obstáculos se deja un margen de seguridad de 6 bloques, unos 1
 
 ### Elección de destino y camino  
 Desde el robot se lanza una búsqueda en anchura de 4 vecinos sobre las celdas transitables, que da la distancia a todas ellas. El destino es la celda objetivo de menor coste, `coste = distancia + PESO_GIRO * giro_necesario`  
-El término del giro hace que prefiera seguir hacia delante antes que dar la vuelta. Se mantiene la meta anterior mientras siga siendo válida, para evitar cambios constantes. Cada dos segundos se replanifica. Para que una meta se descarte se debe alcanzar a menos de 0'6 metros o tras 25 segundos sin conseguirlo, y la zona alrededor de las metas descartadas pasan a una lista negra.  
+El término del giro hace que prefiera seguir hacia delante antes que dar la vuelta. Se mantiene la meta anterior mientras siga siendo válida, para evitar cambios constantes. Cada dos segundos se replanifica. Para que una meta se descarte se debe alcanzar a menos de 0'6 metros o tras 25 segundos sin conseguirlo, y la zona alrededor de las metas descartadas pasa a una lista negra.  
 
 ### Modos  
 + **BUSCAR**: todavía no se ve ninguna pared grande, avanza recto por el tramo libre más largo.
 + **PARED**: explora los objetivos de la banda pegada a las paredes.
 + **EXPLORAR**: ya no queda nada junto a las paredes conocidas, pero sí zonas abiertas por descubrir.
-+ **FIN**: no quedan zonas alcanzables. Antes de darlo por bueno se reintenta hasta tres veces vaciando la lista negra, cada intento prueba primero con el margen normal y luego con el reducido.
++ **FIN**: no quedan zonas alcanzables. Antes de darlo por bueno, se reintenta hasta tres veces vaciando la lista negra, cada intento prueba primero con el margen normal y luego con el reducido.
   
 ## Problemas y soluciones  
+**Las estanterías salían casi blancas y las paredes finas se borraban**. Marcaba como libre todo el rayo hasta 1 píxel del impacto, y los rayos rasantes de los lados de una estantería pasaban por las celdas de su cara y las borraban. La solución que encontré fue que el rayo dejara de marcar libre 2 píxeles antes del impacto y el impacto ocupara dos píxeles.  
+**El robot se pillaba con las estanterías**. Había tres causas para ello:  
+1. Cuando el robot estaba a menos de 1 metro de un obstáculo, el planificador consideraba transitable todo lo que había a su alrededor, incluso pegado al obstáculo, y le mandaba recto hacia él. Lo resolví con el margen adaptativo.
+2. La distancia frontal se medía en un cono de ±57° y una estantería al costado contaba como obstáculo delante, lo que encadenaba escapes sin sentido. Ahora se mide en un corredor del ancho del robot.
+3. El escape no permitía retroceder, con poco hueco detrás, y el robot intentaba girar con la nariz contra la estantería. Ahora retrocede lo que puede y después gira.
+**Daba el mapa por terminado aun habiendo zonas sin explorar**. La exploración solo iba a zonas junto a paredes ya detectadas, así que cualquier zona sin paredes conocidas quedaba fuera. El modo EXPLORAR resuelve este problema, ya que cuando no queda nada junto a las paredes, va a las zonas abiertas por descubrir.
+
+## Prueba con odometría ruidosa  
+`HAL.getOdom`devuelve una odometría ruidosa cuyo nivel depende del mundo seleccionado. Hay dos almacenes (pequeño y grande), cada uno con tres niveles de ruido, bajo, medio y alto.  
+Mapa final con HAL.getOdom, mundo **small laser mapping warehouse low noise**:    
+<img width="458" height="285" alt="image" src="https://github.com/user-attachments/assets/431e79cb-a09b-4985-83d1-9a2cbe6879e6" />
 
   
+Mapa final con HAL.getOdom2, mundo **small laser mapping warehouse medium noise**:   
+<img width="363" height="232" alt="Captura de pantalla 2026-12-08 a las 10 45 43" src="https://github.com/user-attachments/assets/657ad523-d3f2-4d7e-bf54-1e8619ded7dc" />
   
-
-
-
-
   
+Mapa final con HAL.getOdom3, mundo **small laser mapping warehouse high noise**:  
+<img width="361" height="227" alt="Captura de pantalla 2026-12-08 a las 10 37 27" src="https://github.com/user-attachments/assets/e97623fc-f5f6-4987-80b8-88b438c80135" />
+  
+  
+La rejilla necesita una localización buena, con un error menor que el tamaño de la celdilla. Con más ruido, las paredes se proyectan en sitios ligeramente distintos desde cada pose y, como el mapa supone que la pose es exacta, los mismos obstáculos se dibujan desplazados o duplicados. Además, el error de odometría se acumula con el recorrido, así que el deterioro crece con el tiempo. 
+## Conclusiones  
+La práctica muestra que un mapa de rejilla probabilístico es sencillo en la idea (sumar logaritmos), pero depende de muchos detalles prácticos, como por ejemplo saber hacia dónde apunta cada rayo, integrar solo observaciones independientes y tener una localización fiable. La prueba con odometrías ruidosas deja claro el mensaje de la teoría, la calidad del mapa no puede ser mejor que la localización con la que se construye.  
+    
+
 ## Vídeos del funcionamiento del código  
-Vídeo sin ruido; la velocidad está aumentada un x3  por la duración del vídeo.  
+Vídeo con HAL.getOdom; la velocidad está aumentada un x3  por la duración del vídeo.  
 
 https://github.com/user-attachments/assets/9303c1c1-46e4-4e7a-8f03-09dad68a8005
   
+Mapa final en **warehouse low noise**:  
+<img width="490" height="305" alt="lowNoise" src="https://github.com/user-attachments/assets/7dfe2325-69f5-40c8-86a7-b24510d19018" />
+  
+Mapa final en **warehouse medium noise**:  
+<img width="489" height="299" alt="MediumNoise" src="https://github.com/user-attachments/assets/595b0b68-38fc-4223-a959-1eb1aac0f469" />
+  
 
-Foto final del mapa con ruido.  
-TENGO QUE HACERLO, NO LO HE PROBADO
+
 
 
 
