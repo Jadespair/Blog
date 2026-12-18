@@ -51,7 +51,7 @@ El tamaño de la población se determina con KLD-sampling, que cuenta las celdas
 ### 7. Recuperación ante pérdida de localización  
 El algoritmo incorpora dos mecanismos de recuperación:  
 + **Reinicio**: si la calidad de la mejor partícula se mantiene por debajo de 0'05 durante 10 actualizaciones consecutivas, se reinicia toda la población en posiciones aleatorias.
-+ **Inyección de partículas**: se calculan dos medias de la verosimilitud, una rápida y otra lenta. Cuando la rápida cae por debajo de la lenta, hasta un 5% de la población se sustituye por partículas aleatorias, lo que permite recuperar hipótesis que la ruleta había eliminado.
++ **Inyección de partículas**: se calculan dos medias de la probabilidad que el láser asigna a las partículas, una rápida y otra lenta. Cuando la rápida cae por debajo de la lenta, hasta un 5% de la población se sustituye por partículas aleatorias, lo que permite recuperar hipótesis que la ruleta había eliminado.
   
 
 
